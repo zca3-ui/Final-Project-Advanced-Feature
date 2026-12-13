@@ -1,0 +1,391 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hello World & Calculator Demo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 700px;
+            margin: 50px auto;
+            padding: 20px;
+            text-align: center;
+            background-color: #f4f4f4;
+        }
+
+        .calculator, .calculations {
+            background: white;
+            padding: 25px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        input, select {
+            width: 80%;
+            padding: 10px;
+            margin: 8px;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 10px 15px;
+            margin: 5px;
+            cursor: pointer;
+        }
+
+        #result, #message {
+            margin-top: 20px;
+            font-weight: bold;
+        }
+
+        #calculationList {
+            margin-top: 15px;
+            text-align: left;
+        }
+
+        .calculation-item {
+            padding: 10px;
+            margin: 8px 0;
+            background-color: #f4f4f4;
+            border-radius: 5px;
+        }
+
+        .links {
+            margin: 15px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Hello World</h1>
+
+    <div class="links">
+        <a href="/login">Login</a> |
+        <a href="/register">Register</a>
+    </div>
+
+    <div class="calculator">
+        <h2>Calculator</h2>
+
+        <input type="number" id="a" placeholder="Enter first number">
+        <input type="number" id="b" placeholder="Enter second number">
+
+        <div>
+            <button onclick="calculate('add')">Add</button>
+            <button onclick="calculate('subtract')">Subtract</button>
+            <button onclick="calculate('multiply')">Multiply</button>
+            <button onclick="calculate('divide')">Divide</button>
+        </div>
+
+        <div id="result"></div>
+    </div>
+
+    <div class="calculations">
+        <h2>My Calculations</h2>
+
+        <button onclick="browseCalculations()">Browse Calculations</button>
+
+        <div id="calculationList"></div>
+
+        <h3>Create Calculation</h3>
+
+        <input type="number" id="createA" placeholder="First number" step="any">
+        <input type="number" id="createB" placeholder="Second number" step="any">
+
+        <select id="createType">
+            <option value="">Select operation</option>
+            <option value="Add">Add</option>
+            <option value="Sub">Subtract</option>
+            <option value="Multiply">Multiply</option>
+            <option value="Divide">Divide</option>
+        </select>
+
+        <button onclick="createCalculation()">Create Calculation</button>
+
+        <h3>Read Calculation</h3>
+
+        <input type="number" id="readId" placeholder="Calculation ID">
+        <button onclick="readCalculation()">Read Calculation</button>
+
+        <div id="readResult"></div>
+
+        <h3>Update Calculation</h3>
+
+        <input type="number" id="updateId" placeholder="Calculation ID">
+        <input type="number" id="updateA" placeholder="New first number" step="any">
+        <input type="number" id="updateB" placeholder="New second number" step="any">
+
+        <select id="updateType">
+            <option value="">Select operation</option>
+            <option value="Add">Add</option>
+            <option value="Sub">Subtract</option>
+            <option value="Multiply">Multiply</option>
+            <option value="Divide">Divide</option>
+        </select>
+
+        <button onclick="updateCalculation()">Update Calculation</button>
+
+        <h3>Delete Calculation</h3>
+
+        <input type="number" id="deleteId" placeholder="Calculation ID">
+        <button onclick="deleteCalculation()">Delete Calculation</button>
+
+        <div id="message" role="status" aria-live="polite"></div>
+    </div>
+
+    <script>
+        // Existing calculator functionality.
+        async function calculate(operation) {
+            const a = parseFloat(document.getElementById("a").value);
+            const b = parseFloat(document.getElementById("b").value);
+            const resultDiv = document.getElementById("result");
+
+            if (isNaN(a) || isNaN(b)) {
+                resultDiv.textContent = "Please enter both numbers.";
+                return;
+            }
+
+            try {
+                const response = await fetch("/" + operation, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ a: a, b: b })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    resultDiv.textContent = "Error: " + data.error;
+                    return;
+                }
+
+                resultDiv.textContent = "Result: " + data.result;
+
+            } catch (error) {
+                resultDiv.textContent = "Error: Unable to connect to the server.";
+            }
+        }
+
+        // Retrieve the stored JWT.
+        function getToken() {
+            return localStorage.getItem("access_token");
+        }
+
+        // Send authenticated requests to the calculations API.
+        async function apiRequest(url, method = "GET", body = null) {
+            const token = getToken();
+
+            if (!token) {
+                throw new Error("Please log in before managing calculations.");
+            }
+
+            const options = {
+                method: method,
+                headers: {
+                    "Authorization": "Bearer " + token,
+                    "Content-Type": "application/json"
+                }
+            };
+
+            if (body !== null) {
+                options.body = JSON.stringify(body);
+            }
+
+            const response = await fetch(url, options);
+            const data = await response.json();
+
+            if (!response.ok) {
+                const detail = data.detail || data.error || "Request failed.";
+                throw new Error(
+                    typeof detail === "string" ? detail : JSON.stringify(detail)
+                );
+            }
+
+            return data;
+        }
+
+        // Validate calculation inputs.
+        function getCalculationData(aId, bId, typeId) {
+            const aInput = document.getElementById(aId);
+            const bInput = document.getElementById(bId);
+            const typeInput = document.getElementById(typeId);
+
+            if (!aInput.value || !bInput.value || !typeInput.value) {
+                throw new Error("Please enter both numbers and select an operation.");
+            }
+
+            const a = Number(aInput.value);
+            const b = Number(bInput.value);
+            const type = typeInput.value;
+
+            if (!Number.isFinite(a) || !Number.isFinite(b)) {
+                throw new Error("Please enter valid numbers.");
+            }
+
+            if (!["Add", "Sub", "Multiply", "Divide"].includes(type)) {
+                throw new Error("Please select a valid operation.");
+            }
+
+            if (type === "Divide" && b === 0) {
+                throw new Error("Cannot divide by zero.");
+            }
+
+            return { a, b, type };
+        }
+
+        // Browse: Retrieve the logged-in user's calculations.
+        async function browseCalculations() {
+            const list = document.getElementById("calculationList");
+            const message = document.getElementById("message");
+
+            list.textContent = "";
+            message.textContent = "";
+
+            try {
+                const calculations = await apiRequest("/calculations/");
+
+                if (calculations.length === 0) {
+                    list.textContent = "No calculations found.";
+                    return;
+                }
+
+                calculations.forEach(function(calculation) {
+                    const item = document.createElement("div");
+                    item.className = "calculation-item";
+                    item.textContent =
+                        "ID: " + calculation.id +
+                        " | " + calculation.a +
+                        " " + calculation.type +
+                        " " + calculation.b +
+                        " = " + calculation.result;
+
+                    list.appendChild(item);
+                });
+
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        }
+
+        // Add: Create a new calculation.
+        async function createCalculation() {
+            const message = document.getElementById("message");
+            message.textContent = "";
+
+            try {
+                const calculation = getCalculationData(
+                    "createA", "createB", "createType"
+                );
+
+                const result = await apiRequest(
+                    "/calculations/", "POST", calculation
+                );
+
+                message.textContent =
+                    "Calculation created successfully. ID: " + result.id;
+
+                await browseCalculations();
+
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        }
+
+        // Read: Retrieve one calculation by ID.
+        async function readCalculation() {
+            const message = document.getElementById("message");
+            const resultDiv = document.getElementById("readResult");
+            const id = document.getElementById("readId").value;
+
+            message.textContent = "";
+            resultDiv.textContent = "";
+
+            if (!id || !Number.isInteger(Number(id)) || Number(id) <= 0) {
+                message.textContent = "Please enter a valid calculation ID.";
+                return;
+            }
+
+            try {
+                const calculation = await apiRequest(
+                    "/calculations/" + id
+                );
+
+                resultDiv.textContent =
+                    "ID: " + calculation.id +
+                    " | " + calculation.a +
+                    " " + calculation.type +
+                    " " + calculation.b +
+                    " = " + calculation.result;
+
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        }
+
+        // Edit: Update an existing calculation.
+        async function updateCalculation() {
+            const message = document.getElementById("message");
+            message.textContent = "";
+
+            const id = document.getElementById("updateId").value;
+
+            if (!id || !Number.isInteger(Number(id)) || Number(id) <= 0) {
+                message.textContent = "Please enter a valid calculation ID.";
+                return;
+            }
+
+            try {
+                const calculation = getCalculationData(
+                    "updateA", "updateB", "updateType"
+                );
+
+                const result = await apiRequest(
+                    "/calculations/" + id, "PUT", calculation
+                );
+
+                message.textContent =
+                    "Calculation updated successfully. ID: " + result.id;
+
+                await browseCalculations();
+
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        }
+
+        // Delete: Remove an existing calculation.
+        async function deleteCalculation() {
+            const message = document.getElementById("message");
+            message.textContent = "";
+
+            const id = document.getElementById("deleteId").value;
+
+            if (!id || !Number.isInteger(Number(id)) || Number(id) <= 0) {
+                message.textContent = "Please enter a valid calculation ID.";
+                return;
+            }
+
+            try {
+                const result = await apiRequest(
+                    "/calculations/" + id, "DELETE"
+                );
+
+                message.textContent = result.message;
+                await browseCalculations();
+
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        }
+
+        // Load calculations when the page opens if the user is logged in.
+        if (getToken()) {
+            browseCalculations();
+        }
+    </script>
+</body>
+</html>

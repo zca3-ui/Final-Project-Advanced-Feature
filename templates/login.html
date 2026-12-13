@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 450px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            margin-top: 6px;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 20px;
+            cursor: pointer;
+        }
+
+        #message {
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        #profile {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f4f4f4;
+            border-radius: 5px;
+            display: none;
+        }
+
+        .links {
+            margin-top: 20px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Login</h1>
+
+        <form id="loginForm">
+            <label for="email">Email</label>
+            <input
+                type="email"
+                id="email"
+                name="email"
+                required
+            >
+
+            <label for="password">Password</label>
+            <input
+                type="password"
+                id="password"
+                name="password"
+                minlength="8"
+                maxlength="128"
+                required
+            >
+
+            <button type="submit">Login</button>
+        </form>
+
+        <div id="message" role="status" aria-live="polite"></div>
+
+        <div id="profile">
+            <h2>Account Information</h2>
+            <p id="username"></p>
+            <p id="userEmail"></p>
+        </div>
+
+        <div class="links">
+            <p>Don't have an account?
+                <a href="/register">Create an account</a>
+            </p>
+        </div>
+    </div>
+
+    <script>
+        const loginForm = document.getElementById("loginForm");
+        const message = document.getElementById("message");
+        const profile = document.getElementById("profile");
+
+        loginForm.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            message.textContent = "";
+            profile.style.display = "none";
+
+            if (!loginForm.checkValidity()) {
+                loginForm.reportValidity();
+                return;
+            }
+
+            const email = document.getElementById("email").value.trim();
+            const password = document.getElementById("password").value;
+
+            try {
+                // Send login credentials to the API.
+                const response = await fetch("/login", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        email: email,
+                        password: password
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    message.textContent =
+                        data.error || data.detail || "Login failed.";
+                    return;
+                }
+
+                // Store the JWT in browser localStorage.
+                localStorage.setItem("access_token", data.access_token);
+
+                // Use the JWT to access a protected endpoint.
+                const profileResponse = await fetch("/me", {
+                    method: "GET",
+                    headers: {
+                        "Authorization": "Bearer " + data.access_token
+                    }
+                });
+
+                const profileData = await profileResponse.json();
+
+                if (!profileResponse.ok) {
+                    localStorage.removeItem("access_token");
+                    message.textContent =
+                        "Login succeeded, but account information could not be loaded.";
+                    return;
+                }
+
+                message.textContent = "Login successful!";
+
+                document.getElementById("username").textContent =
+                    "Username: " + profileData.username;
+
+                document.getElementById("userEmail").textContent =
+                    "Email: " + profileData.email;
+
+                profile.style.display = "block";
+
+            } catch (error) {
+                message.textContent =
+                    "Unable to connect to the server. Please try again.";
+            }
+        });
+    </script>
+</body>
+</html>

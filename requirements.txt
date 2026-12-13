@@ -1,0 +1,22 @@
+fastapi
+uvicorn
+jinja2
+pydantic
+pytest
+pytest-cov
+httpx
+requests
+playwright
+
+# Database and ORM
+sqlalchemy
+psycopg[binary]
+
+# Password hashing
+pwdlib[argon2]
+
+# Email validation
+email-validator
+
+# JWT authentication
+PyJWT>=2.10,<3
